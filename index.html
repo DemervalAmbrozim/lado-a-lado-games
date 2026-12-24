@@ -21,7 +21,7 @@ button.som{font-size:20px;min-height:46px;cursor:pointer}
 .lider{flex:none;font-size:13px;color:var(--cinza);text-align:center;min-height:18px;margin:6px 0 4px}
 #cw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 canvas{display:block;border-radius:12px;touch-action:none}
-.pad{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.pad{flex:none;display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px;margin-top:8px}
 .pad button{min-height:62px;font-size:26px;border:2px solid var(--cinza);border-radius:14px;background:var(--card);color:var(--creme);font-family:inherit}
 .pad button:active{background:var(--ouro);color:var(--azul)}
 .pad button:focus-visible,.btn:focus-visible,button.som:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
@@ -94,7 +94,7 @@ ol{padding-left:22px;margin:6px 0 14px;font-size:17px;line-height:1.7}
  <div class="lider" id="lider"></div>
  <div id="cw"><canvas id="c" aria-label="Rua com 4 faixas. Leve o coelho até o outro lado sem ser atropelado."></canvas></div>
  <div class="pad" aria-label="Controles">
-  <button data-d="l" aria-label="Pular para a esquerda">◀</button><button data-d="u" aria-label="Pular para frente">▲</button><button data-d="d" aria-label="Pular para trás">▼</button><button data-d="r" aria-label="Pular para a direita">▶</button>
+  <button data-d="l" aria-label="Pular para a esquerda">◀</button><button data-d="u" aria-label="Pular para frente">▲</button><button data-d="r" aria-label="Pular para a direita">▶</button>
  </div>
 </div>
 <div class="tela" id="tela"></div>
@@ -142,6 +142,7 @@ function atropelado(){
  G.c=4;G.r=5;G.inv=1;hud();
 }
 function mover(d){
+ if(d==='d')return; /* o coelho nunca volta: só para frente e para os lados */
  if(G.estado==='fim'||G.estado==='entre')return;
  if(G.estado==='parado')G.estado='jogando';
  var c=G.c,r=G.r;
