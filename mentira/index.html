@@ -313,6 +313,8 @@ function telaSala(){
     if(modo==='host'){
       b.appendChild(el('p','peq','Mande este link no zap para os amigos:'));
       var l=el('p','',url);l.style.wordBreak='break-all';b.appendChild(l);
+      b.appendChild(el('p','peq','Deixe esta tela aberta até todos entrarem. Se sair do jogo, volte antes de os amigos tentarem entrar.'));
+      if(navigator.share){b.appendChild(btn('Enviar o link',function(){try{navigator.share({title:'Mentira',text:'Entra na minha sala de Mentira, código '+salaCodigo,url:url})}catch(e){}}))}
       var cp=btn('Copiar link',function(){try{navigator.clipboard.writeText(url);cp.textContent='Copiado ✓'}catch(e){cp.textContent='Copie o link acima'}},'sec');b.appendChild(cp);
     }
     app.appendChild(b);
@@ -411,12 +413,25 @@ function criarSala(nome,solo){
 function tentaCriar(t){
   salaCodigo=codigoNovo();
   var p=new Peer('ladoalado-mentira-'+salaCodigo);
-  p.on('open',function(){peer=p;p.on('connection',aoConectar);telaSala()});
+  p.on('open',function(){peer=p;p.on('connection',aoConectar);p.on('disconnected',religar);telaSala();pedeTela()});
   p.on('error',function(e){
     if(e&&e.type==='unavailable-id'&&t<5){tentaCriar(t+1);return}
     modo=null;peer=null;telaInicio();setErro('Não consegui criar a sala online ('+(e&&e.type||'erro')+'). Tente de novo.');
   });
 }
+// Celular suspende a página quando o dono troca de app (ex.: vai mandar o código no zap): a sala some do servidor de apresentação.
+// Religar com o MESMO código ao perder a conexão e ao voltar para a tela; e pedir para a tela não apagar.
+var religando=false;
+function religar(){
+  if(!peer||religando)return;religando=true;
+  setTimeout(function(){religando=false;try{if(peer&&peer.disconnected)peer.reconnect()}catch(e){}},600);
+}
+var trava=null;
+function pedeTela(){try{if(navigator.wakeLock&&modo==='host')navigator.wakeLock.request('screen').then(function(l){trava=l}).catch(function(){})}catch(e){}}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'&&modo==='host'){religar();if(!trava||trava.released)pedeTela()}
+});
+setInterval(function(){if(modo==='host'&&peer&&peer.disconnected)religar()},3000);
 function aoConectar(c){
   var pid=null;
   c.on('data',function(m){
@@ -502,7 +517,7 @@ function entrarSala(nome,cod){
   meuNome=nome;guardaNome(nome);setErro('Conectando…');
   var p=new Peer();var falhou=false;
   var limite=setTimeout(function(){if(!hostConn||!hostConn.open){falhou=true;setErro('Não achei essa sala. Confira o código e se o dono está com o jogo aberto.');try{p.destroy()}catch(e){}}},15000);
-  p.on('error',function(e){if(falhou)return;falhou=true;clearTimeout(limite);setErro(e&&e.type==='peer-unavailable'?'Não achei essa sala. Confira o código.':'Falha de conexão ('+(e&&e.type||'erro')+').')});
+  p.on('error',function(e){if(falhou)return;falhou=true;clearTimeout(limite);setErro(e&&e.type==='peer-unavailable'?'Não achei essa sala. Confira o código e peça ao dono para deixar o jogo aberto na tela (se ele saiu do jogo, é só voltar).':'Falha de conexão ('+(e&&e.type||'erro')+').')});
   p.on('open',function(){
     var c=p.connect('ladoalado-mentira-'+cod,{reliable:true});
     c.on('open',function(){
@@ -521,7 +536,7 @@ function entrarSala(nome,cod){
   });
 }
 
-window.__MENTIRA={proximaPartidaHost:proximaPartidaHost,get fila(){return fila},criarSala:criarSala,get sala(){return sala},get vista(){return vista},get s(){return s},comecar:comecar,enviar:enviar,agendaRobo:agendaRobo,hostRecebe:hostRecebe,meu:function(){return meuId}};
+window.__MENTIRA={get peer(){return peer},proximaPartidaHost:proximaPartidaHost,get fila(){return fila},criarSala:criarSala,get sala(){return sala},get vista(){return vista},get s(){return s},comecar:comecar,enviar:enviar,agendaRobo:agendaRobo,hostRecebe:hostRecebe,meu:function(){return meuId}};
 telaInicio();
 })();
 </script>
