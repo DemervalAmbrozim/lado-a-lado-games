@@ -177,30 +177,34 @@ function lista(a,dest){if(!a.length)return '<p class="peq">Ainda não há tempos
 var RANK_URL='https://script.google.com/macros/s/AKfycbyiwaLCIGN80cjWeOFnWKHJOvBXUHHbK7cVQKwl_9nM6Dv-V7WD2kV9JcWK2maUJg9Q/exec';
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function pedido(opts,ms){var ctl=window.AbortController?new AbortController():null;var t=setTimeout(function(){if(ctl)ctl.abort();},ms||12000);if(ctl)opts.signal=ctl.signal;return fetch(RANK_URL,opts).then(function(r){clearTimeout(t);return r.json();});}
-function listaTop(top,ap,tp){if(!top||!top.length)return '<p class="peq">Ainda não há tempos enviados. Seja o primeiro.</p>';return '<ol>'+top.map(function(x){var meu=ap&&x.apelido===ap&&Math.abs(Number(x.tempo)-tp)<0.05;return '<li'+(meu?' style="color:#D69A22;font-weight:700"':'')+'>'+esc(x.apelido)+' · '+fmt(Number(x.tempo))+'</li>';}).join('')+'</ol>';}
-function carregaTop(el,ap,tp){el.innerHTML='<p class="peq">Carregando classificação...</p>';pedido({method:'GET'}).then(function(r){el.innerHTML=(r&&r.ok)?listaTop(r.top,ap,tp):'<p class="peq">Classificação indisponível agora.</p>';}).catch(function(){el.innerHTML='<p class="peq">Sem conexão para ver a classificação.</p>';});}
+function listaTop(top,ap,tp){if(!top||!top.length)return '<p class="peq">Ainda não há tempos enviados. Seja o primeiro.</p>';return '<ol>'+top.map(function(x){var meu=ap&&x.apelido===ap&&Math.abs(Number(x.tempo)-tp)<0.05;var fim=x.completou!==false;return '<li'+(meu?' style="color:#D69A22;font-weight:700"':'')+'>'+esc(x.apelido)+' · '+(fim?fmt(Number(x.tempo)):(Number(x.travessias)+' de '+META+' travessias · estágio '+(Math.floor(Number(x.travessias)/POR_ESTAGIO)+1)))+'</li>';}).join('')+'</ol>';}
+function carregaTop(el,ap,tp,vale){el.innerHTML='<p class="peq">Carregando classificação...</p>';pedido({method:'GET'}).then(function(r){if(vale&&!vale())return;el.innerHTML=(r&&r.ok)?listaTop(r.top,ap,tp):'<p class="peq">Classificação indisponível agora.</p>';}).catch(function(){if(vale&&!vale())return;el.innerHTML='<p class="peq">Sem conexão para ver a classificação.</p>';});}
 function mostraLivre(h){tela.innerHTML='<div class="c">'+h+'</div>';tela.classList.remove('oculto');}
 function lembrado(){try{return localStorage.getItem('coelho_apelido')||'';}catch(e){return '';}}
 function lembra(a){try{localStorage.setItem('coelho_apelido',a);}catch(e){}}
-function telaVitoria(){
- salvaRank(G.tempo);var tempo=Math.round(G.tempo*10)/10;
- mostraLivre('<h1>Os '+ESTAGIOS+' estágios completos!</h1><p>Seu tempo: <b>'+fmt(G.tempo)+'</b></p><p>Quer entrar na classificação? Escolha um apelido. Ele e o seu tempo ficam visíveis a quem jogar. Não use nome completo nem telefone.</p><input id="ap" maxlength="16" autocomplete="off" aria-label="Seu apelido" placeholder="Seu apelido" value="'+esc(lembrado())+'" style="width:100%;min-height:52px;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #C9D3E3;background:#fff;color:#022251"><p class="peq" id="msg" role="status"></p><div id="topo"></div><button class="btn" id="env">Enviar meu tempo</button><button class="btn" id="jogar" style="background:#0f2a5c;color:#FBFAF5">Jogar de novo</button>');
+function telaEnvio(venceu){
+ if(venceu)salvaRank(G.tempo);
+ var tempo=Math.round(G.tempo*10)/10,trav=G.trav,pode=venceu||trav>=1;
+ var topo1=venceu?'<h1>Os '+ESTAGIOS+' estágios completos!</h1><p>Seu tempo: <b>'+fmt(G.tempo)+'</b></p>':'<h1>Fim de jogo</h1><p>Você foi atropelado 3 vezes. Chegou ao <b>estágio '+G.est+' de '+ESTAGIOS+'</b> e fez <b>'+trav+'</b> de '+META+' travessias, em '+fmt(G.tempo)+'.</p>';
+ var conv=venceu?'<p>Quer entrar na classificação? Escolha um apelido. Ele e o seu tempo ficam visíveis a quem jogar. Não use nome completo nem telefone.</p>':(pode?'<p>Mesmo sem completar você pode entrar na classificação: quem completa fica na frente, e os outros ficam por travessias. Escolha um apelido. Ele fica visível a quem jogar. Não use nome completo nem telefone.</p>':'<p>Faça pelo menos 1 travessia para entrar na classificação.</p>');
+ var form=pode?'<input id="ap" maxlength="16" autocomplete="off" aria-label="Seu apelido" placeholder="Seu apelido" value="'+esc(lembrado())+'" style="width:100%;min-height:52px;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #C9D3E3;background:#fff;color:#022251"><p class="peq" id="msg" role="status"></p>':'<p class="peq" id="msg" role="status"></p>';
+ mostraLivre(topo1+conv+form+'<div id="topo"></div>'+(pode?'<button class="btn" id="env">Enviar para a classificação</button>':'')+'<button class="btn" id="jogar"'+(pode?' style="background:#0f2a5c;color:#FBFAF5"':'')+'>'+(venceu?'Jogar de novo':'Tentar de novo')+'</button>');
  document.getElementById('jogar').addEventListener('click',function(){tela.classList.add('oculto');novo();});
- var env=document.getElementById('env'),msg=document.getElementById('msg'),topo=document.getElementById('topo');
+ var topo=document.getElementById('topo'),msg=document.getElementById('msg'),enviado=false;
+ carregaTop(topo,null,tempo,function(){return !enviado;});
+ if(!pode)return;
+ var env=document.getElementById('env');
  env.addEventListener('click',function(){
   var ap=document.getElementById('ap').value.replace(/\s+/g,' ').trim();
   if(ap.length<2){msg.textContent='Escolha um apelido de 2 a 16 letras.';return;}
   env.disabled=true;msg.textContent='Enviando...';
-  pedido({method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({apelido:ap,tempo:tempo})}).then(function(r){
-   if(r&&r.ok){lembra(ap);msg.textContent=r.pos>0?('Pronto! Você ficou em '+r.pos+'º lugar na classificação.'):'Enviado, mas seu tempo não entrou nos 50 melhores.';topo.innerHTML=listaTop(r.top,ap,tempo);env.style.display='none';}
+  pedido({method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({apelido:ap,tempo:tempo,travessias:trav,completou:venceu})}).then(function(r){
+   if(r&&r.ok){lembra(ap);msg.textContent=r.pos>0?('Pronto! Você ficou em '+r.pos+'º lugar na classificação.'):'Enviado, mas ainda não entrou nos 50 melhores.';enviado=true;topo.innerHTML=listaTop(r.top,ap,tempo);env.style.display='none';}
    else{msg.textContent=(r&&r.erro)||'Não deu para enviar.';env.disabled=false;}
-  }).catch(function(){msg.textContent='Sem conexão. Seu tempo ficou salvo só no aparelho. Tente de novo.';env.disabled=false;});
+  }).catch(function(){msg.textContent='Sem conexão. Tente de novo.';env.disabled=false;});
  });
 }
-function fimDeJogo(ganhou){
- if(ganhou){telaVitoria();}
- else{mostra('<h1>Fim de jogo</h1><p>Você foi atropelado 3 vezes. Chegou ao <b>estágio '+G.est+' de '+ESTAGIOS+'</b> e fez <b>'+G.trav+'</b> de '+META+' travessias.</p><p>Só quem completa os '+ESTAGIOS+' estágios entra na classificação.</p><button class="btn">Tentar de novo</button><h2 style="font-size:18px">Classificação</h2><div id="topo"></div>');carregaTop(document.getElementById('topo'));}
-}
+function fimDeJogo(ganhou){telaEnvio(!!ganhou);}
 function intro(){
  mostra('<h1>Coelho na Rua</h1><p>Leve o coelho até o outro lado sem ser atropelado. São 4 faixas e '+VIDAS+' vidas no jogo todo.</p><p>Cada estágio tem '+POR_ESTAGIO+' travessias, e os carros ficam um pouco mais rápidos a cada estágio. São '+ESTAGIOS+' estágios.</p><p>Quem completa todos entra na classificação: <b>vence o menor tempo</b>. O relógio para entre os estágios.</p><button class="btn">Começar</button><h2 style="font-size:18px">Classificação</h2><div id="topo"></div><p class="peq">Jogo de ficção para passar o tempo. Se você enviar seu tempo, seu apelido e o tempo ficam visíveis a quem jogar. Não use nome completo nem telefone.</p>');carregaTop(document.getElementById('topo'));
 }
