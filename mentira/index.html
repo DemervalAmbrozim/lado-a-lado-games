@@ -39,7 +39,7 @@ button:disabled{opacity:.4;cursor:default}
 .monte{display:inline-block;background:#17356e;border:1.5px solid var(--borda);border-radius:10px;padding:6px 14px;font-size:15px}
 .msg{font-size:17px;margin:8px 0;min-height:24px}
 .rev{background:#0b2150;border:1.5px dashed var(--ouro);border-radius:12px;padding:8px;margin:8px 0}
-.rostos{font-size:44px;text-align:center;animation:pula .6s ease-out}@keyframes pula{0%{transform:scale(.3)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.c.cur{background:#fff3c4;border-color:var(--ouro)}.rostos{font-size:44px;text-align:center;animation:pula .6s ease-out}@keyframes pula{0%{transform:scale(.3)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 .rev .cs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:6px 0}
 .mao{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
 .c{width:54px;height:76px;border-radius:8px;background:#fff;color:#111;border:2px solid #999;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:20px;line-height:1.1;padding:0;min-height:0;position:relative}
@@ -65,12 +65,12 @@ var AC=null,revVisto=null,primeiraVista=true;
 function destravarSom(){try{var C=window.AudioContext||window.webkitAudioContext;if(!AC&&C)AC=new C();if(AC&&AC.state==='suspended')AC.resume()}catch(e){}}
 document.addEventListener('pointerdown',destravarSom);
 function nota(f,ini,dur,tipo,vol,fim){try{if(!AC)return;var o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+ini;o.type=tipo||'square';o.frequency.setValueAtTime(f,t0);if(fim)o.frequency.exponentialRampToValueAtTime(fim,t0+dur);g.gain.setValueAtTime(vol||0.15,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+dur);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+dur+0.02)}catch(e){}}
-function falar(txt){try{if(!window.speechSynthesis)return;var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=0.7;u.pitch=0.6;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function falar(txt){try{if(!window.speechSynthesis)return;var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1.4;u.pitch=0.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function somRev(r){
   var sig=r.by+'|'+r.duvidou+'|'+r.valor+'|'+r.cartas.map(function(c){return c.id}).join(',');
   if(sig===revVisto)return;revVisto=sig;
   if(primeiraVista)return;
-  falar(r.mentiu?'Meeentiiira...':'Verdaaade...');
+  falar(r.mentiu?'Mentira!':'Verdade!');
 }
 // Motor do jogo Mentira (regras puras, sem tela, sem rede). Usado pelo navegador e pelos testes.
 // Regras decididas em 24/12/2026: qualquer número de cartas por jogada; valor: o MESMO do anterior ou o SEGUINTE (A,2..K,A...);
@@ -92,6 +92,7 @@ function somRev(r){
     if (jog.length < 2 || jog.length > 6) throw new Error('2 a 6 jogadores');
     var nb = baralhos(jog.length), cartas = [], id = 0;
     for (var b = 0; b < nb; b++) for (var s = 0; s < 4; s++) for (var r = 0; r < 13; r++) cartas.push({ id: id++, r: r, s: s });
+    cartas.push({ id: id++, r: 13, s: 4, c: true }, { id: id++, r: 13, s: 4, c: true }); // 2 curingas: valem por qualquer carta
     cartas = embaralhar(cartas, rng);
     var js = jog.map(function (j) { return { id: j.id, nome: j.nome, bot: !!j.bot, mao: [] }; });
     cartas.forEach(function (c, i) { js[i % js.length].mao.push(c); });
@@ -138,7 +139,7 @@ function somRev(r){
     if (idx(s, id) < 0) return erro('jogador desconhecido');
     if (id === s.ultima.by) return erro('você não pode duvidar de si mesmo');
     var u = s.ultima;
-    var mentiu = u.cartas.some(function (c) { return c.r !== u.valor; });
+    var mentiu = u.cartas.some(function (c) { return c.r !== u.valor && !c.c; });
     var perdedor = mentiu ? u.by : id;
     var pj = s.jogadores[idx(s, perdedor)];
     var levou = s.monte.length;
@@ -176,7 +177,7 @@ function somRev(r){
     };
   }
 
-  function copias(s, valor) { return 4 * s.nb; }
+  function copias(s, valor) { return 4 * s.nb + 2; } // 4 de cada valor + 2 curingas
 
   // Decisão do robô. Retorna {t:'jogar',ids,valor}|{t:'duvidar'}|{t:'aceitar'}|null
   function robo(s, id, rng) {
@@ -184,7 +185,7 @@ function somRev(r){
     if (s.fase !== 'jogo') return null;
     var i = idx(s, id), j = s.jogadores[i], u = s.ultima;
     if (u && id !== u.by) {
-      var meus = j.mao.filter(function (c) { return c.r === u.valor; }).length;
+      var meus = j.mao.filter(function (c) { return c.r === u.valor || c.c; }).length;
       var certo = u.n + meus > copias(s, u.valor); // impossível ser verdade
       if (certo) return { t: 'duvidar' };
       if (s.pendente && i === s.vez) return rng() < 0.5 ? { t: 'duvidar' } : { t: 'aceitar' };
@@ -195,23 +196,23 @@ function somRev(r){
     }
     if (i !== s.vez || s.pendente) return null;
     var valor;
-    var cont = {}; j.mao.forEach(function (c) { cont[c.r] = (cont[c.r] || 0) + 1; });
+    var cont = {}; j.mao.forEach(function (c) { if (!c.c) cont[c.r] = (cont[c.r] || 0) + 1; });
     if (s.valor === null) { // abre a rodada com o valor que mais tem
-      var melhor = j.mao[0].r, mx = 0;
+      var melhor = 0, mx = 0;
       Object.keys(cont).forEach(function (r) { if (cont[r] > mx) { mx = cont[r]; melhor = +r; } });
       valor = melhor;
     } else { // mesmo valor ou o seguinte: o que tem mais cartas; empate, sorteio
       var o1 = s.valor, o2 = (s.valor + 1) % 13;
       valor = (cont[o1] || 0) > (cont[o2] || 0) ? o1 : (cont[o2] || 0) > (cont[o1] || 0) ? o2 : (rng() < 0.5 ? o1 : o2);
     }
-    var certas = j.mao.filter(function (c) { return c.r === valor; });
+    var certas = j.mao.filter(function (c) { return c.r === valor || c.c; });
     var ids;
     if (j.mao.length <= 3 && rng() < 0.6) { // reta final: tenta largar tudo
       ids = j.mao.map(function (c) { return c.id; });
     } else if (certas.length) {
       ids = certas.map(function (c) { return c.id; });
       if (rng() < 0.25 && j.mao.length > certas.length) { // acrescenta uma mentirosa
-        var outras = j.mao.filter(function (c) { return c.r !== valor; });
+        var outras = j.mao.filter(function (c) { return c.r !== valor && !c.c; });
         ids.push(outras[Math.floor(rng() * outras.length)].id);
       }
     } else {
@@ -282,15 +283,15 @@ function limpaNome(t){return String(t||'').replace(/[\u0000-\u001f<>]/g,'').trim
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function btn(txt,fn,c){var b=el('button',c||'',txt);b.onclick=fn;return b}
 function nomeDe(id){var l=(vista&&vista.jogadores)||sala;for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i].nome;return '?'}
-function rotulo(c){return R[c.r]+S[c.s]}
-function cartaEl(c,mini){var e=el('div','c'+(c.s===1||c.s===2?' v':'')+(mini?' mini':''));e.appendChild(el('span','',R[c.r]));e.appendChild(el('span','',S[c.s]));e.setAttribute('aria-label',rotulo(c));return e}
+function rotulo(c){return c.c?'Curinga':R[c.r]+S[c.s]}
+function cartaEl(c,mini){var e=el('div','c'+(c.s===1||c.s===2?' v':'')+(c.c?' cur':'')+(mini?' mini':''));e.appendChild(el('span','',c.c?'🃏':R[c.r]));e.appendChild(el('span','',c.c?'':S[c.s]));e.setAttribute('aria-label',rotulo(c));return e}
 
 // ---------- telas ----------
 function limpar(){app.textContent=''}
 function telaInicio(){
   tela='inicio';limpar();
   app.appendChild(el('h1','','Mentira'));
-  app.appendChild(el('p','','Jogue cartas viradas para baixo dizendo o valor: o mesmo do jogador anterior ou o seguinte. Pode mentir! Se alguém gritar “Mentira!” e você mentiu, leva o monte. Quem ficar sem cartas primeiro vence.'));
+  app.appendChild(el('p','','Jogue cartas viradas para baixo dizendo o valor: o mesmo do jogador anterior ou o seguinte. Pode mentir! Se alguém gritar “Mentira!” e você mentiu, leva o monte. O baralho tem 2 curingas 🃏, que valem por qualquer carta. Quem ficar sem cartas primeiro vence.'));
   var b=el('div','box');
   b.appendChild(el('label','','Seu nome'));
   var inp=el('input');inp.type='text';inp.maxLength=14;inp.value=lerNome();inp.id='nome';inp.autocomplete='off';b.appendChild(inp);
@@ -338,6 +339,7 @@ function telaJogo(){
   var espec=!euObj;
   var js=el('div','jogs');
   v.jogadores.forEach(function(j){var d=el('div','jog'+(j.id===v.vez&&v.fase==='jogo'?' vez':'')+(j.id===v.eu?' eu':''));d.appendChild(el('b','',(j.bot?'🤖 ':'')+j.nome));d.appendChild(el('span','',j.n+(j.n===1?' carta':' cartas')));js.appendChild(d)});
+  app.appendChild(el('div','peq','Sala '+salaCodigo+' — se alguém cair, é só entrar de novo com este código e o mesmo apelido.'));
   app.appendChild(js);
   if(espec){var pos=0;(v.fila||[]).forEach(function(j,i){if(j.id===v.eu)pos=i+1});app.appendChild(el('div','rev','Você está na fila de espera'+(pos?' (posição '+pos+')':'')+'. Assista; você entra quando a partida acabar.'))}
   var me=el('div','mesa');
