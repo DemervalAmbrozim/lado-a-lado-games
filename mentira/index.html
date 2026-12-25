@@ -65,18 +65,12 @@ var AC=null,revVisto=null,primeiraVista=true;
 function destravarSom(){try{var C=window.AudioContext||window.webkitAudioContext;if(!AC&&C)AC=new C();if(AC&&AC.state==='suspended')AC.resume()}catch(e){}}
 document.addEventListener('pointerdown',destravarSom);
 function nota(f,ini,dur,tipo,vol,fim){try{if(!AC)return;var o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+ini;o.type=tipo||'square';o.frequency.setValueAtTime(f,t0);if(fim)o.frequency.exponentialRampToValueAtTime(fim,t0+dur);g.gain.setValueAtTime(vol||0.15,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+dur);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+dur+0.02)}catch(e){}}
-function falar(txt){try{if(!window.speechSynthesis)return;var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1.1;u.pitch=1.3;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function falar(txt){try{if(!window.speechSynthesis)return;var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=0.7;u.pitch=0.6;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function somRev(r){
   var sig=r.by+'|'+r.duvidou+'|'+r.valor+'|'+r.cartas.map(function(c){return c.id}).join(',');
   if(sig===revVisto)return;revVisto=sig;
   if(primeiraVista)return;
-  if(r.mentiu){ // pego na mentira: trombone triste
-    nota(330,0,0.28,'sawtooth',0.18,300);nota(311,0.3,0.28,'sawtooth',0.18,280);nota(294,0.6,0.28,'sawtooth',0.18,260);nota(262,0.9,0.7,'sawtooth',0.2,150);
-    setTimeout(function(){falar('Mentiroso!')},300);
-  }else{ // era verdade: duvidou e errou, tom de pegadinha
-    nota(660,0,0.12,'triangle',0.2);nota(880,0.13,0.12,'triangle',0.2);nota(1320,0.26,0.35,'triangle',0.2);nota(200,0.7,0.3,'square',0.12,90);
-    setTimeout(function(){falar('Era verdade! Quem duvidou, pagou mico!')},300);
-  }
+  falar(r.mentiu?'Meeentiiira...':'Verdaaade...');
 }
 // Motor do jogo Mentira (regras puras, sem tela, sem rede). Usado pelo navegador e pelos testes.
 // Regras decididas em 24/12/2026: qualquer número de cartas por jogada; valor: o MESMO do anterior ou o SEGUINTE (A,2..K,A...);
