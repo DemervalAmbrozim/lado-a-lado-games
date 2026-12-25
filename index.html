@@ -100,7 +100,7 @@ ol{padding-left:22px;margin:6px 0 14px;font-size:17px;line-height:1.7}
 <div class="tela" id="tela"></div>
 <script>
 (function(){
-var COLS=9,ROWS=6,ESTAGIOS=5,POR_ESTAGIO=3,META=ESTAGIOS*POR_ESTAGIO,VIDAS=3,SOBE=0.15;
+var COLS=9,ROWS=6,ESTAGIOS=7,POR_ESTAGIO=3,META=ESTAGIOS*POR_ESTAGIO,VIDAS=3,SOBE=0.15;
 var cv=document.getElementById('c'),ctx=cv.getContext('2d');
 var tela=document.getElementById('tela');
 var elV=document.getElementById('vidas'),elE=document.getElementById('est'),elT=document.getElementById('trav'),elTe=document.getElementById('tempo');
@@ -110,7 +110,9 @@ window.addEventListener('resize',dim);dim();
 
 var CORES=['#e0524f','#4aa3df','#f2c14e','#7bc47f','#b07cc6','#f08a4b'];
 var L=COLS+5;
-function mkLane(row,dir,sp,n,seed){var cars=[],i;for(i=0;i<n;i++){cars.push({p:(i*L/n+seed)%L,len:(i+row)%3===0?2:1,cor:CORES[(i*2+row)%CORES.length]});}return {row:row,dir:dir,sp:sp,cars:cars};}
+function mkLane(row,dir,sp,n,seed){var cars=[],i;for(i=0;i<n;i++){cars.push({p:(i*L/n+seed)%L,len:(i+row)%3===0?2:1,cor:CORES[(i*2+row)%CORES.length]});}return {row:row,dir:dir,sp:sp,seed:seed,cars:cars};}
+function carrosDoEstagio(e){return e>=6?4:3;}
+function pistas(e){var n=carrosDoEstagio(e);return [mkLane(1,1,0.9,n,0.5),mkLane(2,-1,1.2,n,2),mkLane(3,1,1.4,n,1),mkLane(4,-1,1.1,n,3.2)];}
 var G;
 var SOM=true,LIDER=null;try{SOM=localStorage.getItem('coelho_som')!=='0';}catch(e){}
 var AC=null;
@@ -123,7 +125,7 @@ function sEstagio(){[523,659,784].forEach(function(f,i){tom(f,0.14,'triangle',0.
 function sVenceu(){[523,659,784,1046].forEach(function(f,i){tom(f,0.18,'triangle',0.08,null,i*0.14);});}
 function mostraLider(){var el=document.getElementById('lider');if(el)el.textContent=LIDER?('Líder: '+LIDER.n+' · '+LIDER.r):'';}
 function novo(){
- G={lanes:[mkLane(1,1,0.9,3,0.5),mkLane(2,-1,1.2,3,2),mkLane(3,1,1.4,3,1),mkLane(4,-1,1.1,3,3.2)],
+ G={lanes:pistas(1),
     c:4,r:5,vidas:VIDAS,trav:0,est:1,tempo:0,estado:'parado',inv:0,flash:0,mult:1,hopT:0};
  hud();mostraLider();
 }
@@ -151,7 +153,7 @@ function mover(d){
  G.c=c;G.r=r;G.hopT=0.18;sHop();
  if(G.r<=0){G.trav++;G.c=4;G.r=5;G.inv=0.4;
   if(G.trav>=META){G.estado='fim';hud();sVenceu();fimDeJogo(true);return;}
-  if(G.trav%POR_ESTAGIO===0){G.estado='entre';G.est++;G.mult=1+SOBE*(G.est-1);hud();proximoEstagio();return;}
+  if(G.trav%POR_ESTAGIO===0){G.estado='entre';G.est++;G.mult=1+SOBE*(G.est-1);G.lanes=pistas(G.est);hud();proximoEstagio();return;}
   sCruzou();hud();return;}
  if(G.inv<=0&&bate())atropelado();
 }
@@ -241,7 +243,7 @@ function mostra(h,fn){tela.innerHTML='<div class="c">'+h+'</div>';tela.classList
  var b=tela.querySelector('.btn');if(b)b.addEventListener('click',function(){tela.classList.add('oculto');(fn||novo)();});}
 function proximoEstagio(){
  sEstagio();
- mostraLivre('<div class="hero"><h1>Estágio '+(G.est-1)+' concluído!</h1></div><div class="resumo"><div><b>'+fmt(G.tempo)+'</b><small>tempo até aqui</small></div><div><b>'+(G.est-1)+'/'+ESTAGIOS+'</b><small>estágios</small></div><div><b>'+G.vidas+'</b><small>vidas</small></div></div><p style="text-align:center;font-size:16px">Próximo: estágio '+G.est+'. Os carros ficam um pouco mais rápidos. O relógio está parado.</p><button class="btn" id="continuar" style="background:#D69A22;color:#022251;text-align:center;font-weight:800;font-size:20px">Continuar</button>');
+ mostraLivre('<div class="hero"><h1>Estágio '+(G.est-1)+' concluído!</h1></div><div class="resumo"><div><b>'+fmt(G.tempo)+'</b><small>tempo até aqui</small></div><div><b>'+(G.est-1)+'/'+ESTAGIOS+'</b><small>estágios</small></div><div><b>'+G.vidas+'</b><small>vidas</small></div></div><p style="text-align:center;font-size:16px">Próximo: estágio '+G.est+'. Os carros ficam um pouco mais rápidos'+(G.est===6?' e entra mais um carro em cada faixa':'')+'. O relógio está parado.</p><button class="btn" id="continuar" style="background:#D69A22;color:#022251;text-align:center;font-weight:800;font-size:20px">Continuar</button>');
  document.getElementById('continuar').addEventListener('click',function(){tela.classList.add('oculto');G.estado='parado';G.inv=0.4;});
 }
 function lista(a,dest){if(!a.length)return '<p class="peq">Ainda não há tempos. Seja o primeiro.</p>';return '<ol>'+a.map(function(t){return '<li'+(dest===t?' style="color:#D69A22;font-weight:700"':'')+'>'+fmt(t)+'</li>';}).join('')+'</ol>';}
