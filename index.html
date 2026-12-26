@@ -250,7 +250,7 @@ function lista(a,dest){if(!a.length)return '<p class="peq">Ainda não há tempos
 var RANK_URL='https://script.google.com/macros/s/AKfycbyiwaLCIGN80cjWeOFnWKHJOvBXUHHbK7cVQKwl_9nM6Dv-V7WD2kV9JcWK2maUJg9Q/exec';
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function pedido(opts,ms,qs){var ctl=window.AbortController?new AbortController():null;var t=setTimeout(function(){if(ctl)ctl.abort();},ms||12000);if(ctl)opts.signal=ctl.signal;return fetch(RANK_URL+(qs||''),opts).then(function(r){clearTimeout(t);return r.json();});}
-function resTxt(x){return x.completou!==false?fmt(Number(x.tempo)):(Number(x.travessias)+'/'+META);}
+function resTxt(x){if(x.antigo)return Math.round(Number(x.travessias)/POR_ESTAGIO)+' estágios';return x.completou!==false?fmt(Number(x.tempo)):(Number(x.travessias)+'/'+META);}
 function listaTop(top,ap,tp){
  top=top||[];var ban;
  if(!top.length)ban='<div class="desafio"><b>Seja o primeiro!</b><span>Ninguém está na classificação ainda. O 1º lugar está livre.</span></div>';
@@ -269,7 +269,7 @@ function listaTop(top,ap,tp){
   var meu=meuQ(x),fim=x.completou!==false,pct=fim?100:Math.round(Number(x.travessias)/META*100);
   linhas+='<li class="rk'+(meu?' meu':'')+'"><span class="pos">'+(i+1)+'</span><span class="nm">'+esc(x.apelido)+(meu?' (você)':'')+'<i class="barra"><u style="width:'+pct+'%"></u></i></span><span class="res'+(fim?' fim':'')+'">'+resTxt(x)+'</span></li>';}
  var mm=textoMelhor();
- return ban+pod+'<ol class="rank" start="4">'+linhas+'</ol>'+(mm?'<p class="legenda">'+esc(mm)+'</p>':'')+'<p class="legenda">Dourado: completou os '+ESTAGIOS+' estágios. Azul: travessias feitas.</p>';}
+ return ban+pod+'<ol class="rank" start="4">'+linhas+'</ol>'+(mm?'<p class="legenda">'+esc(mm)+'</p>':'')+'<p class="legenda">Dourado: completou os '+ESTAGIOS+' estágios. Azul: travessias feitas. “N estágios”: completou uma versão anterior, com menos estágios.</p>';}
 function melhorLocal(){try{return JSON.parse(localStorage.getItem('coelho_melhor')||'null');}catch(e){return null;}}
 function salvaMelhor(venceu,trav,tempo){if(trav<1)return;var m=melhorLocal(),n={f:venceu,c:trav,t:tempo};var melhor=!m||(n.f&&!m.f)||(n.f===m.f&&(n.f?n.t<m.t:(n.c>m.c||(n.c===m.c&&n.t<m.t))));if(melhor){try{localStorage.setItem('coelho_melhor',JSON.stringify(n));}catch(e){}}}
 function textoMelhor(){var m=melhorLocal();if(!m)return '';return m.f?('Seu melhor: '+fmt(m.t)+' (completou)'):('Seu melhor: '+m.c+' de '+META+' travessias');}
